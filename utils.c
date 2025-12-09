@@ -33,45 +33,14 @@ void initPPM(PPM *ppm, int width, int height) {
     ppm->width = width;
     ppm->height = height;
     ppm->maxValueColor = 255;
-    ppm->pixels = malloc(sizeof(pxl) * width * height);
+    ppm->mandel = new_mandel(width,height,X_MIN,Y_MIN,SCALE);
 }
 
 void deletePPM(PPM *ppm) {
     // free(ppm->header);
-    free(ppm->pixels);
+    free(ppm->mandel.convrg);
 }
 
-
-void addPxl(PPM *ppm, pxl *pixel, int sizeOfPixel) {
-    if (sizeOfPixel != ppm->width*ppm->height) {
-        return;
-    } else {
-        for (int i = 0; i < sizeOfPixel; i++) {
-            ppm->pixels[i] = pixel[i];
-        }
-    }
-}
-
-void drawCircle(PPM *ppm, int r) {
-    int cx = ppm->width/2;
-    int cy = ppm->height/2;
-
-    pxl pixel;
-    pixel.r = 0;
-    pixel.g = 0;
-    pixel.b = 0;
-    for (int y = 0; y < ppm->height; y++) {
-        for (int x = 0; x < ppm->width; x++) {
-            int dx = x - cx;
-            int dy = y - cy;
-
-            if (dx*dx + dy*dy <= r*r) {
-                ppm->pixels[y * ppm->width + x] = pixel;
-            }
-
-        }
-    }
-}
 #pragma endregion PPMUtils
 
 #pragma region fractalUtils
@@ -90,34 +59,11 @@ int convergence(double complex Z){
     return 0; // Suite convergente (ou n'a pas divergé après MAX_ITER)
 }
 
-pxl getPixelColor(int x, int y, int width, int height) {
+int getConvergence(int x, int y, int width, int height) {
     double complex Z = mapPixelToComplex(x, y, width, height);
 
     // 2. Calcul de la valeur de convergence 'c'
-    int c = convergence(Z);
-
-    pxl currentPixel;
-
-    if (c == 0) {
-        // Intérieur du set (converge) -> Noir
-        currentPixel.r = 255;
-        currentPixel.g = 255;
-        currentPixel.b = 255;
-    } else {
-
-        int scaledC = (int)(c * 255.0 / (MAX_ITER * 8.0));
-
-        if (scaledC > 85) {
-            scaledC = 85;
-        }
-
-        // Règle de coloration : (r, g, b) = (0, 3 * c', 255)
-        currentPixel.r = C_R; // Composante constante 1 (0)
-        currentPixel.g = (unsigned char)(3 * scaledC); // 3 * 'c' (mis à l'échelle)
-        currentPixel.b = C_B; // Composante constante 2 (255)
-    }
-
-    return currentPixel;
+    return convergence(Z)*10;
 }
 
 void generateFractal(PPM *ppm) {
@@ -128,11 +74,11 @@ void generateFractal(PPM *ppm) {
     for (int y = 0; y < height; y++) {
         for (int x = 0; x < width; x++) {
 
-            pxl currentPixel = getPixelColor(x, y, width, height);
+            int currentConvergence = getConvergence(x, y, width, height);
 
             // Écriture de la couleur du pixel dans le tableau
             int index = y * width + x;
-            ppm->pixels[index] = currentPixel;
+            ppm->mandel.convrg[index] = currentConvergence;
         }
     }
 }
@@ -148,3 +94,70 @@ double complex mapPixelToComplex(int px, int py, int w, int h) {
 }
 
 #pragma endregion fractalUtils
+
+
+#pragma region tp2
+pxl palette(int c) {
+    pxl response;
+    float range = (float)(c % 1785) / 255.0f;
+    int CMod = c % 255;
+
+    if (range <=1) {
+        response.r = CMod;
+        response.g = 0;
+        response.b = 0;
+    } else if (range <= 2) {
+        response.r = 255;
+        response.g = CMod;
+        response.b = 0;
+    } else if (range < 3) {
+        response.r = 255-CMod;
+        response.g = 255;
+        response.b = 0;
+    } else if (range < 4) {
+        response.r = 0;
+        response.g = 255;
+        response.b = CMod;
+    } else if (range < 5) {
+        response.r = 0;
+        response.g = 255 - CMod;
+        response.b = 255;
+    } else if (range < 6) {
+        response.r = CMod;
+        response.g = 0;
+        response.b = 255;
+    } else if (range < 7) {
+        response.r = 255;
+        response.g = 0;
+        response.b = 255 - CMod;
+    } else {
+        response.r = 0;
+        response.g = 0;
+        response.b = 0;
+    }
+
+    return response;
+}
+
+mandel_pic new_mandel(int width, int height,double Xmin,double YMin, double scale) {
+    mandel_pic response;
+    response.width = width;
+    response.height = height;
+    response.Xmin = Xmin;
+    response.Ymin = YMin;
+    response.scale = scale;
+    response.Xmax = Xmin + (3.0*scale);
+    response.Ymax = YMin + (3.0*scale*height/width);
+    response.pixWidth = scale * 3.0 / width;
+    response.convrg = malloc(width * height*sizeof(int));
+    if (response.convrg == NULL) {
+        fprintf(stderr, "malloc failed in new_mandel\n");
+        // set safe defaults
+        response.width = response.height = 0;
+    }
+    return response;
+
+}
+
+#pragma endregion tp2
+

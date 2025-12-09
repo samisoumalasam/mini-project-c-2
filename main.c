@@ -27,7 +27,7 @@ int main() {
 
 }
 void generateImage(PPM *ppm) {
-    FILE *file = fopen("/home/pascal/cours/projet/mini-project-c-1/"NOM_FICHIER".ppm", "wb");
+    FILE *file = fopen("/home/pascal/cours/projet/mini-project-c-2/TEST"NOM_FICHIER".ppm", "wb");
 
     if (file == NULL) return;
 
@@ -35,9 +35,20 @@ void generateImage(PPM *ppm) {
     fprintf(file, "P6\n%d %d\n%d\n",
             ppm->width, ppm->height, ppm->maxValueColor);
 
-    // Pixels
-    fwrite(ppm->pixels, sizeof(pxl), ppm->width * ppm->height, file);
+    pxl *tabPixel = malloc(sizeof(pxl) * ppm->width * ppm->height);
+    if (tabPixel == NULL) {
+        perror("malloc tabPixel");
+        fclose(file);
+        return;
+    }
 
+    int npix = ppm->width * ppm->height;
+    for (int i = 0; i < npix; i++) {
+        tabPixel[i] = palette(ppm->mandel.convrg[i]);
+    }
+
+    fwrite(tabPixel, sizeof(pxl), npix, file);
+    free(tabPixel);
     fclose(file);
 }
 
